@@ -293,3 +293,35 @@ def test_backend_dynamodb_no_guarda_lo_que_no_entra():
     enorme = [os.urandom(200).hex() for _ in range(3000)]  # ~1,2 MB, no comprime
     asyncio.run(d.guardar("c#grande", enorme, 60))
     assert "c#grande" not in cliente.items
+
+
+# --------------------------------------------------------------------------- transporte
+
+
+def test_get_del_stream_sse_contesta_405_y_lo_demas_pasa():
+    """Sin estado no hay stream del servidor: el GET no puede quedar abierto reteniendo una ejecución."""
+    llegaron = []
+
+    async def app(scope, receive, send):
+        llegaron.append((scope["method"], scope["path"]))
+
+    envuelta = server.sin_stream_get(app, "/mcp")
+
+    async def pedir(metodo, ruta):
+        enviados = []
+
+        async def send(mensaje):
+            enviados.append(mensaje)
+
+        await envuelta({"type": "http", "method": metodo, "path": ruta}, None, send)
+        return enviados
+
+    for ruta in ("/mcp", "/mcp/"):
+        enviados = asyncio.run(pedir("GET", ruta))
+        assert enviados[0]["status"] == 405
+        assert (b"allow", b"POST") in enviados[0]["headers"]
+        assert json.loads(enviados[1]["body"])["error"]["code"] == -32000
+
+    asyncio.run(pedir("POST", "/mcp"))
+    asyncio.run(pedir("GET", "/otra"))
+    assert llegaron == [("POST", "/mcp"), ("GET", "/otra")]
