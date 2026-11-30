@@ -34,11 +34,14 @@ Lo agregás a Claude y listo: no hace falta registrarse ni instalar nada.
 
 **En Claude (web o escritorio):**
 
-1. En un chat, tocá **+** → **Plugins** → **Administrar plugins** → **Agregar** → **Agregar conector personalizado**.
-2. Nombre: `Indices AR`. Dirección: `https://indices.mauriciogiliberto.com/mcp`. Sin inicio de sesión.
-3. En cada chat donde lo quieras usar, prendelo en **+** → **Plugins**.
+1. En un chat, tocá **+** → **Agregar conector** → **Agregar conector personalizado**.
+2. Nombre: `Indices AR`. Dirección: `https://indices.mauriciogiliberto.com/mcp`.
+3. En **Autenticación** elegí **Sin inicio de sesión** y tocá **Agregar**.
+4. En cada chat donde lo quieras usar, fijate que esté prendido: **+** → **Conectores** → **Indices AR**.
+5. La primera vez, Claude te pide permiso para usar el conector. Podés permitirlo una vez o siempre.
 
-El plan gratuito de Claude permite un conector personalizado; los pagos, varios.
+En un plan pago, el mismo formulario está en **+** → **Plugins** → **Administrar plugins** → **Agregar** →
+**Agregar conector personalizado**. El plan gratuito permite un conector personalizado; los pagos, varios.
 
 **En Claude Code:**
 
