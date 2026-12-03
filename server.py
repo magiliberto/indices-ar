@@ -1030,18 +1030,50 @@ def servir_http() -> None:
     """
     global _capa
     import remoto
+    import uvicorn
 
     remoto.cargar_token_desde_ssm()
     _capa = remoto.crear_capa()
     servidor.middleware.append(_capa)
-    servidor.run(
-        transport="streamable-http",
-        host=opcion("--host", os.environ.get("HOST", "127.0.0.1")),
-        port=int(opcion("--puerto", os.environ.get("PORT", "8000"))),
+    host = opcion("--host", os.environ.get("HOST", "127.0.0.1"))
+    app = servidor.streamable_http_app(
         streamable_http_path="/mcp",
         stateless_http=True,
         json_response=True,
+        host=host,
     )
+    uvicorn.run(
+        sin_stream_get(app, "/mcp"),
+        host=host,
+        port=int(opcion("--puerto", os.environ.get("PORT", "8000"))),
+        log_level=servidor.settings.log_level.lower(),
+    )
+
+
+def sin_stream_get(app: Any, ruta: str) -> Any:
+    """Contesta 405 al GET que abre el stream SSE del servidor, como permite Streamable HTTP.
+
+    Sin estado no hay mensajes que el servidor mande por su cuenta, pero el SDK igual abre el stream y
+    lo deja abierto sin escribir nada. Detrás de Lambda (respuesta BUFFERED) cada uno de esos GET retiene
+    una ejecución hasta el timeout de la función y agota la concurrencia reservada: los pedidos de
+    herramientas de los demás reciben 429. Con 405 el cliente entiende que no hay stream y sigue por POST.
+    """
+
+    async def envoltura(scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope["type"] == "http" and scope["method"] == "GET" and scope["path"].rstrip("/") == ruta:
+            cuerpo = b'{"jsonrpc":"2.0","id":null,"error":{"code":-32000,"message":"Method Not Allowed"}}'
+            await send(
+                {
+                    "type": "http.response.start",
+                    "status": 405,
+                    "headers": [(b"allow", b"POST"), (b"content-type", b"application/json")],
+                }
+            )
+            await send({"type": "http.response.body", "body": cuerpo})
+            return
+        await app(scope, receive, send)
+
+    return envoltura
 
 
 def main() -> None:
